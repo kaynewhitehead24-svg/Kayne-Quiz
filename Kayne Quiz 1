@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kayne's Quiz Generator</title>
+    <!-- 1. Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom scrollbar for player list */
+        .player-list::-webkit-scrollbar {
+            width: 8px;
+        }
+        .player-list::-webkit-scrollbar-track {
+            background: #1f2937; /* gray-800 */
+        }
+        .player-list::-webkit-scrollbar-thumb {
+            background: #4b5563; /* gray-600 */
+            border-radius: 4px;
+        }
+        .player-list::-webkit-scrollbar-thumb:hover {
+            background: #6b7280; /* gray-500 */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex items-center justify-center font-sans p-4">
+
+    <!-- Main Application Card -->
+    <div class="w-full max-w-2xl bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-10 transition-all duration-300">
+
+        <!-- Header -->
+        <h1 class="text-3xl md:text-4xl font-bold text-center text-blue-400 mb-6">
+            Kayne's Quiz Generator!
+        </h1>
+
+        <!-- Loading Spinner (Hidden by default) -->
+        <div id="spinner" class="hidden text-center my-10">
+            <svg class="animate-spin h-10 w-10 text-blue-500 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <p id="loading-text" class="mt-4 text-gray-400">Loading...</p>
+        </div>
+        
+        <!-- Error Message Box (Hidden by default) -->
+        <div id="error-box" class="hidden bg-red-800 border border-red-600 text-red-100 px-4 py-3 rounded-lg relative mb-6" role="alert">
+            <strong class="font-bold">Error: </strong>
+            <span id="error-message" class="block sm:inline"></span>
+        </div>
+        
+        <!-- Success Message Box (Hidden by default) -->
+        <div id="success-box" class="hidden bg-green-800 border border-green-600 text-green-100 px-4 py-3 rounded-lg relative mb-6" role="alert">
+            <strong class="font-bold">Success: </strong>
+            <span id="success-message" class="block sm:inline"></span>
+        </div>
+
+        <!-- ===== SCREEN 1: AUTH ===== -->
+        <div id="screen-auth">
+            <h2 class="text-2xl font-semibold text-center mb-6">Welcome!</h2>
+            <p class="text-center text-gray-400 mb-6">Please enter your name to join or create a game.</p>
+            <div class="flex flex-col gap-4">
+                <input type="text" id="input-player-name" placeholder="Enter your name" class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button id="btn-enter-lobby" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg text-lg transition duration-200 shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-800">
+                    Enter Lobby
+                </button>
+            </div>
+        </div>
+
+        <!-- ===== SCREEN 2: LOBBY ===== -->
+        <div id="screen-lobby" class="hidden">
+            <h2 class="text-2xl font-semibold text-center mb-6">Game Lobby</h2>
+            <p class="text-center text-gray-400 mb-6">Join an existing game with a Game ID, or create a new one.</p>
+            
+            <!-- Join Game -->
+            <div class="bg-gray-700 p-6 rounded-lg mb-6">
+                <label for="input-game-id" class="block text-sm font-medium text-gray-300 mb-2">Join Game</label>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="input-game-id" placeholder="Enter Game ID (e.g., ABCDEF)" class="flex-grow px-4 py-3 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500" maxlength="6" autocapitalize="characters">
+                    <button id="btn-join-game" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-gray-700">
+                        Join
+                    </button>
+                </div>
+            </div>
+
+            <!-- Create Game -->
+            <div class="text-center">
+                <p class="text-gray-400 mb-4">Or...</p>
+                <button id="btn-create-game" class="w-full md:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg text-lg transition duration-200 shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-800">
+                    Create New Game
+                </button>
+            </div>
+        </div>
+
+        <!-- ===== SCREEN 3: WAITING ROOM ===== -->
+        <div id="screen-waiting" class="hidden">
+            <h2 class="text-2xl font-semibold text-center mb-4">Waiting Room</h2>
+            
+            <!-- Game ID Display -->
+            <div class="mb-6 text-center">
+                <p class="text-gray-400">Tell your friends to join with Game ID:</p>
+                <div class="flex justify-center items-center gap-2 mt-2">
+                    <span id="game-id-display" class="text-3xl font-bold tracking-widest text-yellow-400 bg-gray-900 px-4 py-2 rounded-lg"></span>
+                    <button id="btn-copy-game-id" class="p-2 bg-gray-700 hover:bg-gray-600 rounded-lg" title="Copy Game ID">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"></path><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2H6zm0 2h8v11H6V5z"></path></svg>
+                    </button>
+                </div>
+                <span id="copy-success" class="text-green-400 text-sm mt-1 h-4"></span>
+            </div>
+            
+            <!-- Current Topic -->
+            <p class="text-center text-gray-300 mb-6">
+                Topic: <span id="current-topic-display" class="font-bold text-xl text-blue-300"></span>
+            </p>
+
+            <!-- Player List -->
+            <h3 class="text-lg font-semibold text-gray-300 mb-2">Players (<span id="player-count">0</span>/10):</h3>
+            <div id="player-list" class="player-list bg-gray-900 rounded-lg p-4 h-48 overflow-y-auto mb-6 border border-gray-700">
+                <!-- Player items will be injected here -->
+            </div>
+
+            <!-- Host Controls -->
+            <div id="host-controls" class="hidden">
+                <!-- ✨ Gemini Feature: Generate Quiz -->
+                <div class="my-6 pt-6 border-t border-gray-700">
+                    <h4 class="text-lg font-semibold text-gray-300 mb-3">✨ Generate Custom Quiz (Host Only)</h4>
+                    <p class="text-sm text-gray-400 mb-3">Enter a topic and let AI generate 10 new questions!</p>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="input-quiz-topic" placeholder="e.g., '80s Movies', 'Marine Biology'" class="flex-grow px-4 py-3 bg-gray-900 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button id="btn-generate-quiz" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md">
+                            Generate
+                        </button>
+                    </div>
+                    <p id="generate-status" class="text-sm text-green-400 mt-2 h-4"></p>
+                </div>
+                
+                <button id="btn-start-game" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg text-lg transition duration-200 shadow-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-gray-800">
+                    Start Game
+                </button>
+            </div>
+            
+            <!-- Non-Host Message -->
+            <div id="waiting-message" class="hidden text-center text-gray-400">
+                <p>Waiting for the host (<span id="host-name"></span>) to start the game...</p>
+            </div>
+            
+            <button id="btn-leave-lobby" class="w-full mt-4 bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition duration-200">
+                Leave Lobby
+            </button>
+        </div>
+
+        <!-- ===== SCREEN 4: GAME / QUESTION ===== -->
+        <div id="screen-game" class="hidden">
+            <!-- Question Header -->
+            <div class="flex justify-between items-center mb-4">
+                <span id="question-counter" class="text-lg font-semibold text-blue-300">Question 1 / 10</span>
+                <span id="my-score" class="text-lg font-semibold text-yellow-400">Score: 0</span>
+            </div>
+
+            <!-- Question Text -->
+            <h2 id="question-text" class="text-2xl md:text-3xl font-semibold text-center mb-8 min-h-[6rem]">
+                What is the capital of France?
+            </h2>
+
+            <!-- Answer Choices -->
+            <div id="answer-choices" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <!-- Choices will be injected here -->
+            </div>
+            
+            <!-- Game Status / Host Controls -->
+            <div id="game-status" class="text-center min-h-[5rem]">
+                <p id="answer-status" class="text-gray-400 text-lg mb-4">Waiting for your answer...</p>
+                
+                <div id="host-game-controls" class="hidden">
+                    <p id="players-answered" class="text-gray-400 mb-4">0 / 0 players have answered</p>
+                    <button id="btn-next-question" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg text-lg transition duration-200 shadow-lg">
+                        Next Question
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Mini Scoreboard -->
+            <div class="mt-6">
+                 <h3 class="text-md font-semibold text-gray-300 mb-2">Live Scores:</h3>
+                 <div id="mini-scoreboard" class="player-list text-sm bg-gray-900 rounded-lg p-3 h-24 overflow-y-auto border border-gray-700 grid grid-cols-2 gap-x-4 gap-y-1">
+                     <!-- Scores will be injected -->
+                 </div>
+            </div>
+        </div>
+
+        <!-- ===== SCREEN 5: RESULTS ===== -->
+        <div id="screen-results" class="hidden">
+            <h2 class="text-3xl font-bold text-center text-yellow-400 mb-6">Final Results!</h2>
+            
+            <!-- ✨ Gemini Feature: Game Summary -->
+            <div id="gemini-summary" class="hidden p-4 bg-gray-900 border border-purple-500 rounded-lg text-center mb-8">
+                <h4 class="text-lg font-semibold text-purple-300 mb-2">✨ AI Game Summary</h4>
+                <p id="gemini-summary-text" class="text-gray-300 italic"></p>
+            </div>
+            
+            <!-- Leaderboard -->
+            <div id="leaderboard" class="space-y-3 mb-8">
+                <!-- Results will be injected here -->
+            </div>
+
+            <!-- Host Controls -->
+            <div id="host-results-controls" class="hidden text-center">
+                <button id="btn-play-again" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg text-lg transition duration-200 shadow-lg">
+                    Play Again
+                </button>
+            </div>
+            
+            <!-- Non-Host Message -->
+            <div id="waiting-results-message" class="hidden text-center text-gray-400">
+                <p>Waiting for the host to start a new game...</p>
+            </div>
+            
+            <button id="btn-leave-results" class="w-full mt-4 bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition duration-200">
+                Leave Game
+            </button>
+        </div>
+
+    </div>
+
+    <!-- 2. Firebase Libraries -->
+    <!-- These are loaded as modules -->
+    <script type="module">
+        // Firebase 11.6.1
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, setPersistence, inMemoryPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- GLOBAL CONFIG & STATE ---
+
+        // Firebase Config (loaded from environment)
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-quiz-app';
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Firebase Services
+        let app, auth, db;
+        
+        // Firestore Collection Path
+        const DB_COLLECTION_PATH = `artifacts/${appId}/public/data/quizGames`;
+
+        // App State
+        let userId = null;
+        let playerName = "";
+        let gameId = null;
+        let currentGameData = null;
+        let gameUnsubscribe = null; // To detach the Firestore listener
+        
+        // DOM Elements
+        const screens = {
+            auth: document.getElementById('screen-auth'),
+            lobby: document.getElementById('screen-lobby'),
+            waiting: document.getElementById('screen-waiting'),
+            game: document.getElementById('screen-game'),
+            results: document.getElementById('screen-results'),
+        };
+        const spinner = document.getElementById('spinner');
+        const loadingText = document.getElementById('loading-text');
+        const errorBox = document.getElementById('error-box');
+        const errorMessage = document.getElementById('error-message');
+        const successBox = document.getElementById('success-box');
+        const successMessage = document.getElementById('success-message');
+
+        // Default Quiz Questions (if AI is not used)
+        const DEFAULT_QUIZ_QUESTIONS = [
+            {
+                question: "What is the capital of France?",
+                choices: { A: "London", B: "Berlin", C: "Paris", D: "Madrid" },
+                correct: "C"
+            },
+            {
+                question: "Which planet is known as the Red Planet?",
+                choices: { A: "Mars", B: "Jupiter", C: "Venus", D: "Saturn" },
+                correct: "A"
+            },
+            {
+                question: "What is the largest ocean on Earth?",
+                choices: { A: "Atlantic", B: "Indian", C: "Arctic", D: "Pacific" },
+                correct: "D"
+            },
+            {
+                question: "Who wrote 'Hamlet'?",
+                choices: { A: "Charles Dickens", B: "William Shakespeare", C: "Leo Tolstoy", D: "Jane Austen" },
+                correct: "B"
+            },
+            {
+                question: "What is the chemical symbol for Gold?",
+                choices: { A: "Go", B: "Gd", C: "Au", D: "Ag" },
+                correct: "C"
+            },
+            {
+                question: "How many continents are there?",
+                choices: { A: "5", B: "6", C: "7", D: "8" },
+                correct: "C"
+            },
+            {
+                question: "What is the square root of 144?",
+                choices: { A: "12", B: "10", C: "14", D: "11" },
+                correct: "A"
+            },
+            {
+                question: "Which country is home to the kangaroo?",
+                choices: { A: "South Africa", B: "Australia", C: "India", D: "Brazil" },
+                correct: "B"
+            },
+            {
+                question: "What is 'Fe' the chemical symbol for?",
+                choices: { A: "Fluorine", B: "Lead", C: "Iron", D: "Silver" },
+                correct: "C"
+            },
+            {
+                question: "What is the tallest mountain in the world?",
+                choices: { A: "K2", B: "Kangchenjunga", C: "Makalu", D: "Mount Everest" },
+                correct: "D"
+            }
+        ];
+
+        // --- HELPER FUNCTIONS ---
+
+        /** Shows one screen and hides all others */
+        function showScreen(screenId) {
+            Object.values(screens).forEach(screen => screen.classList.add('hidden'));
+            if (screens[screenId]) {
+                screens[screenId].classList.remove('hidden');
+            }
+            spinner.classList.add('hidden');
+        }
+        
+        /** Shows a loading spinner */
+        function showLoading(text = "Loading...") {
+            Object.values(screens).forEach(screen => screen.classList.add('hidden'));
+            spinner.classList.remove('hidden');
+            loadingText.textContent = text;
+        }
+
+        /** Shows an error message */
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorBox.classList.remove('hidden');
+            // Hide error after 5 seconds
+            setTimeout(() => {
+                errorBox.classList.add('hidden');
+            }, 5000);
+        }
+        
+        /** Shows a success message */
+        function showSuccess(message) {
+            successMessage.textContent = message;
+            successBox.classList.remove('hidden');
+            // Hide after 5 seconds
+            setTimeout(() => {
+                successBox.classList.add('hidden');
+            }, 5000);
+        }
+
+        /** Generates a random 6-char uppercase ID */
+        function generateGameId() {
+            return Math.random().toString(36).substring(2, 8).toUpperCase();
+        }
+
+        /** Gets the Firestore document reference for the current game */
+        function getGameDocRef() {
+            if (!gameId) return null;
+            return doc(db, DB_COLLECTION_PATH, gameId);
+        }
+        
+        // --- GEMINI API FUNCTIONS ---
+
+        const API_KEY = ""; // Handled by the environment
+        const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${API_KEY}`;
+        
+        /**
+         * Calls the Gemini API with exponential backoff.
+         * @param {object} payload - The full payload to send to the Gemini API.
+         * @param {number} maxRetries - The maximum number of retries.
+         * @returns {Promise<object>} - The JSON response from the API.
+         */
+        async function callGeminiAPIWithBackoff(payload, maxRetries = 3) {
+            let attempt = 0;
+            let delay = 1000; // 1 second
+            
+            while (attempt < maxRetries) {
+                try {
+                    const response = await fetch(GEMINI_API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        const errorBody = await response.json();
+                        console.error("Gemini API Error (Not OK):", errorBody);
+                        throw new Error(`HTTP error! status: ${response.status} - ${errorBody.error.message}`);
+                    }
+
+                    const result = await response.json();
+                    return result; // Success
+                    
+                } catch (error) {
+                    console.warn(`Gemini API call attempt ${attempt + 1} failed: ${error.message}`);
+                    attempt++;
+                    if (attempt >= maxRetries) {
+                        throw new Error(`Gemini API call failed after ${maxRetries} attempts: ${error.message}`);
+                    }
+                    // Wait for the delay, then double it for the next attempt
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        /**
+         * Generates a witty summary for the game results.
+         * @param {Array} players - The sorted array of player objects.
+         * @param {string} topic - The quiz topic.
+         * @returns {Promise<string|null>} - The generated summary text or null on failure.
+         */
+        async function generateGameSummary(players, topic) {
+            const winner = players[0];
+            const runnerUp = players[1];
+            
+            let playerScores = players.map(p => `${p.name} (${p.score} pts)`).join(', ');
+
+            const systemPrompt = "You are a witty, fun, and slightly snarky quiz show host. Your job is to provide a brief, 1-2 sentence summary of the quiz results. Be funny and congratulatory.";
+            const userQuery = `The quiz on "${topic}" just finished.
+            - The winner is ${winner.name} with ${winner.score} points!
+            ${runnerUp ? `- The runner-up was ${runnerUp.name} with ${runnerUp.score} points.` : ''}
+            - All player scores: ${playerScores}
+            
+            Please write a witty 1-2 sentence summary of this game.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: { temperature: 0.8, topP: 0.9, maxOutputTokens: 100 }
+            };
+
+            try {
+                const result = await callGeminiAPIWithBackoff(payload);
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                return text || null;
+            } catch (error) {
+                console.error("Error generating game summary:", error);
+                return null; // Fail silently, it's a non-critical feature
+            }
+        }
+        
+        /**
+         * Generates 10 quiz questions for a given topic.
+         * @param {string} topic - The quiz topic.
+         * @returns {Promise<Array|null>} - An array of 10 question objects, or null on failure.
+         */
+        async function generateQuizQuestions(topic) {
+            const systemPrompt = `You are a Quiz Question Generator. You will be given a topic and you MUST generate exactly 10 high-quality, multiple-choice quiz questions on that topic.
+            - Each question must have 4 choices, labeled A, B, C, and D.
+            - One choice must be the correct answer.
+            - You must follow the requested JSON schema perfectly.`;
+            const userQuery = `Generate 10 multiple-choice quiz questions about the topic: "${topic}"`;
+            
+            // This schema matches our app's data structure
+            const schema = {
+                type: "ARRAY",
+                items: {
+                    type: "OBJECT",
+                    properties: {
+                        question: { type: "STRING" },
+                        choices: {
+                            type: "OBJECT",
+                            properties: {
+                                A: { type: "STRING" },
+                                B: { type: "STRING" },
+                                C: { type: "STRING" },
+                                D: { type: "STRING" }
+                            },
+                            required: ["A", "B", "C", "D"]
+                        },
+                        correct: { type: "STRING", enum: ["A", "B", "C", "D"] }
+                    },
+                    required: ["question", "choices", "correct"]
+                },
+                minItems: 10,
+                maxItems: 10
+            };
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: schema,
+                    temperature: 0.7
+                }
+            };
+
+            try {
+                const result = await callGeminiAPIWithBackoff(payload);
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) {
+                    throw new Error("No JSON text returned from API.");
+                }
+                const questions = JSON.parse(jsonText);
+                return questions;
+            } catch (error) {
+                console.error("Error generating quiz questions:", error);
+                return null;
+            }
+        }
+
+
+        // --- RENDER FUNCTIONS (Called by onSnapshot) ---
+
+        /** Renders the Waiting Room screen */
+        function renderWaitingRoom(data) {
+            showScreen('waiting');
+            document.getElementById('game-id-display').textContent = gameId;
+            document.getElementById('current-topic-display').textContent = data.quizTopic;
+            document.getElementById('player-count').textContent = data.players.length;
+            
+            const playerList = document.getElementById('player-list');
+            playerList.innerHTML = ''; // Clear list
+            let hostName = "Unknown";
+            
+            data.players.forEach(player => {
+                const isHost = player.id === data.hostId;
+                const isYou = player.id === userId;
+                if (isHost) hostName = player.name;
+                
+                const playerEl = document.createElement('div');
+                playerEl.className = `flex justify-between items-center p-2 rounded ${isYou ? 'bg-blue-900' : 'bg-gray-800'}`;
+                playerEl.innerHTML = `
+                    <span class="font-medium">${player.name} ${isYou ? '(You)' : ''}</span>
+                    <span class="text-xs font-semibold ${isHost ? 'text-yellow-400' : 'text-gray-500'}">
+                        ${isHost ? 'HOST' : 'PLAYER'}
+                    </span>
+                `;
+                playerList.appendChild(playerEl);
+            });
+            
+            document.getElementById('host-name').textContent = hostName;
+
+            // Show controls for host, message for others
+            if (data.hostId === userId) {
+                document.getElementById('host-controls').classList.remove('hidden');
+                document.getElementById('waiting-message').classList.add('hidden');
+            } else {
+                document.getElementById('host-controls').classList.add('hidden');
+                document.getElementById('waiting-message').classList.remove('hidden');
+            }
+        }
+        
+        /** Renders the main Game screen (Question) */
+        function renderGameScreen(data) {
+            showScreen('game');
+            
+            // Check if questions are loaded
+            if (!data.questions || data.questions.length === 0) {
+                showError("Game data is corrupted. No questions found.");
+                leaveGame();
+                return;
+            }
+            
+            const qIndex = data.currentQuestionIndex;
+            const question = data.questions[qIndex]; // Use questions from DB
+            const myAnswer = data.selectedAnswers[userId];
+            const hasAnswered = !!myAnswer;
+            
+            // Update question text and counter
+            document.getElementById('question-counter').textContent = `Question ${qIndex + 1} / ${data.questions.length}`;
+            document.getElementById('question-text').textContent = question.question;
+            
+            // Update my score
+            const myPlayerData = data.players.find(p => p.id === userId);
+            document.getElementById('my-score').textContent = `Score: ${myPlayerData ? myPlayerData.score : 0}`;
+            
+            // Render answer choices
+            const answerChoicesDiv = document.getElementById('answer-choices');
+            answerChoicesDiv.innerHTML = ''; // Clear choices
+            
+            Object.entries(question.choices).forEach(([key, value]) => {
+                const button = document.createElement('button');
+                button.className = `w-full text-left p-4 rounded-lg border-2 transition duration-200 text-lg
+                                    ${!hasAnswered ? 'bg-gray-700 border-gray-600 hover:bg-gray-600 hover:border-blue-500' : 
+                                     (myAnswer === key ? (key === question.correct ? 'bg-green-700 border-green-500' : 'bg-red-700 border-red-500') : 'bg-gray-800 border-gray-700 opacity-50')}`;
+                
+                button.innerHTML = `<span class="font-bold mr-2">${key}.</span> ${value}`;
+                
+                if (!hasAnswered) {
+                    button.onclick = () => handleAnswer(key);
+                } else if (myAnswer === key) {
+                     button.innerHTML += (key === question.correct ? ' (Correct!)' : ' (Incorrect)');
+                } else if (key === question.correct) {
+                     button.className += ' bg-green-700 border-green-500 opacity-100'; // Show correct answer if wrong
+                }
+
+                answerChoicesDiv.appendChild(button);
+            });
+
+            // Update mini-scoreboard
+            const miniScoreboard = document.getElementById('mini-scoreboard');
+            miniScoreboard.innerHTML = '';
+            const sortedPlayers = [...data.players].sort((a, b) => b.score - a.score);
+            sortedPlayers.forEach(player => {
+                const scoreEl = document.createElement('div');
+                scoreEl.className = 'text-gray-300 truncate';
+                scoreEl.innerHTML = `
+                    <span>${player.name}:</span>
+                    <span class="font-bold text-yellow-400 float-right">${player.score}</span>
+                `;
+                miniScoreboard.appendChild(scoreEl);
+            });
+
+            // Update status text
+            const answerStatus = document.getElementById('answer-status');
+            const answeredCount = Object.keys(data.selectedAnswers).length;
+            const totalPlayers = data.players.length;
+            
+            if (hasAnswered) {
+                answerStatus.textContent = 'Answer locked in! Waiting for others...';
+                answerStatus.classList.remove('text-gray-400');
+                answerStatus.classList.add('text-green-400');
+            } else {
+                answerStatus.textContent = 'Waiting for your answer...';
+                answerStatus.classList.add('text-gray-400');
+                answerStatus.classList.remove('text-green-400');
+            }
+
+            // Show host controls
+            if (data.hostId === userId) {
+                document.getElementById('host-game-controls').classList.remove('hidden');
+                document.getElementById('players-answered').textContent = `${answeredCount} / ${totalPlayers} players have answered`;
+                
+                // Change button text for last question
+                const nextBtn = document.getElementById('btn-next-question');
+                if (qIndex === data.questions.length - 1) {
+                    nextBtn.textContent = 'Finish Game & Show Results';
+                } else {
+                    nextBtn.textContent = 'Next Question';
+                }
+            } else {
+                document.getElementById('host-game-controls').classList.add('hidden');
+            }
+        }
+        
+        /** Renders the Final Results screen */
+        function renderResultsScreen(data) {
+            showScreen('results');
+            
+            // Render AI Summary
+            const summaryDiv = document.getElementById('gemini-summary');
+            const summaryText = document.getElementById('gemini-summary-text');
+            if (data.gameSummary) {
+                summaryText.textContent = data.gameSummary;
+                summaryDiv.classList.remove('hidden');
+            } else {
+                summaryDiv.classList.add('hidden');
+            }
+            
+            const leaderboard = document.getElementById('leaderboard');
+            leaderboard.innerHTML = ''; // Clear list
+            
+            const sortedPlayers = [...data.players].sort((a, b) => b.score - a.score);
+            
+            sortedPlayers.forEach((player, index) => {
+                const playerEl = document.createElement('div');
+                let medal = '';
+                if (index === 0) medal = '🥇';
+                else if (index === 1) medal = '🥈';
+                else if (index === 2) medal = '🥉';
+
+                playerEl.className = `flex justify-between items-center p-4 rounded-lg ${index === 0 ? 'bg-yellow-700' : 'bg-gray-700'}`;
+                playerEl.innerHTML = `
+                    <div class="flex items-center">
+                        <span class="text-2xl w-8">${medal || index + 1}</span>
+                        <span class="font-medium text-lg ml-2">${player.name} ${player.id === userId ? '(You)' : ''}</span>
+                    </div>
+                    <span class="font-bold text-xl text-yellow-400">${player.score} pts</span>
+                `;
+                leaderboard.appendChild(playerEl);
+            });
+            
+            // Show controls for host, message for others
+            if (data.hostId === userId) {
+                document.getElementById('host-results-controls').classList.remove('hidden');
+                document.getElementById('waiting-results-message').classList.add('hidden');
+            } else {
+                document.getElementById('host-results-controls').classList.add('hidden');
+                document.getElementById('waiting-results-message').classList.remove('hidden');
+            }
+        }
+
+        // --- CORE LOGIC & EVENT HANDLERS ---
+
+        /** Main function to handle game state changes from Firestore */
+        function onGameStateUpdate(docSnap) {
+            if (!docSnap.exists()) {
+                showError("Game not found or was deleted.");
+                leaveGame();
+                return;
+            }
+            
+            currentGameData = docSnap.data();
+            
+            // Ensure user isn't kicked out if they are in the player list
+            const amIInGame = currentGameData.players.some(p => p.id === userId);
+            if (!amIInGame) {
+                // This can happen if the host kicks a player (not implemented) or data is stale
+                console.warn("User ID not found in player list. Leaving game.");
+                leaveGame();
+                showError("You were removed from the game.");
+                return;
+            }
+
+            switch (currentGameData.gameState) {
+                case "lobby":
+                    renderWaitingRoom(currentGameData);
+                    break;
+                case "in-progress":
+                    renderGameScreen(currentGameData);
+                    break;
+                case "finished":
+                    renderResultsScreen(currentGameData);
+                    break;
+            }
+        }
+        
+        /** Subscribes to Firestore updates for a specific game */
+        async function subscribeToGame(gId, isJoining = false) {
+            gameId = gId.toUpperCase();
+            const gameDocRef = getGameDocRef();
+            
+            try {
+                // First, check if the document exists
+                const gameSnap = await getDoc(gameDocRef);
+                
+                if (!gameSnap.exists()) {
+                    showError("Game ID not found. Please check the ID and try again.");
+                    showScreen('lobby');
+                    return;
+                }
+                
+                let gameData = gameSnap.data();
+                
+                // If joining, add player to the list
+                if (isJoining) {
+                    showLoading("Joining game...");
+                    
+                    if (gameData.gameState !== "lobby") {
+                        showError("This game has already started.");
+                        showScreen('lobby');
+                        return;
+                    }
+                    
+                    if (gameData.players.length >= 10) {
+                        showError("This game is full (10 players max).");
+                        showScreen('lobby');
+                        return;
+                    }
+                    
+                    // Check if player is already in the list (e.g., page refresh)
+                    if (!gameData.players.some(p => p.id === userId)) {
+                        const newPlayer = { id: userId, name: playerName, score: 0 };
+                        const updatedPlayers = [...gameData.players, newPlayer];
+                        await updateDoc(gameDocRef, { players: updatedPlayers });
+                    }
+                }
+                
+                // Detach any existing listener
+                if (gameUnsubscribe) {
+                    gameUnsubscribe();
+                }
+                
+                // Attach the real-time listener
+                gameUnsubscribe = onSnapshot(gameDocRef, onGameStateUpdate, (error) => {
+                    console.error("Firestore listener error:", error);
+                    showError("Connection lost to game. Please refresh.");
+                    leaveGame();
+                });
+                
+            } catch (error) {
+                console.error("Error joining game:", error);
+                showError("Could not join game. " + error.message);
+                showScreen('lobby');
+            }
+        }
+        
+        /** Detaches listener and returns to lobby */
+        function leaveGame() {
+            if (gameUnsubscribe) {
+                gameUnsubscribe();
+                gameUnsubscribe = null;
+            }
+            gameId = null;
+            currentGameData = null;
+            showScreen('lobby');
+        }
+
+        /** (Host Only) Create a new game document in Firestore */
+        async function handleCreateGame() {
+            showLoading("Creating game...");
+            const newGameId = generateGameId();
+            const hostPlayer = { id: userId, name: playerName, score: 0 };
+            
+            const newGameData = {
+                hostId: userId,
+                gameState: "lobby", // "lobby", "in-progress", "finished"
+                players: [hostPlayer],
+                currentQuestionIndex: 0,
+                selectedAnswers: {}, // { "userId": "A", "userId2": "C", ... }
+                questions: DEFAULT_QUIZ_QUESTIONS, // Use default questions
+                quizTopic: "General Knowledge", // Default topic
+                gameSummary: null
+            };
+            
+            try {
+                // We use setDoc because we are creating a doc with a *specific* ID
+                await setDoc(doc(db, DB_COLLECTION_PATH, newGameId), newGameData);
+                // Now, join and subscribe to this new game
+                await subscribeToGame(newGameId, false); // false, because we are already in the list
+            } catch (error) {
+                console.error("Error creating game:", error);
+                showError("Could not create game. " + error.message);
+                showScreen('lobby');
+            }
+        }
+        
+        /** (Host Only) Start the game */
+        async function handleStartGame() {
+            if (currentGameData.hostId !== userId) return;
+            
+            // Check if questions are loaded
+            if (!currentGameData.questions || currentGameData.questions.length === 0) {
+                showError("Cannot start game. No questions are available.");
+                return;
+            }
+            
+            try {
+                await updateDoc(getGameDocRef(), {
+                    gameState: "in-progress",
+                    currentQuestionIndex: 0,
+                    selectedAnswers: {}
+                });
+            } catch (error) {
+                console.error("Error starting game:", error);
+                showError("Could not start game. " + error.message);
+            }
+        }
+        
+        /** (Host Only) Handle AI Quiz Generation */
+        async function handleGenerateQuiz() {
+            if (currentGameData.hostId !== userId) return;
+
+            const topicInput = document.getElementById('input-quiz-topic');
+            const topic = topicInput.value.trim();
+            if (topic.length < 3) {
+                showError("Please enter a more descriptive topic.");
+                return;
+            }
+            
+            const statusEl = document.getElementById('generate-status');
+            const genButton = document.getElementById('btn-generate-quiz');
+            
+            statusEl.textContent = "Generating quiz...";
+            statusEl.classList.remove('text-red-400');
+            statusEl.classList.add('text-green-400');
+            genButton.disabled = true;
+            
+            const questions = await generateQuizQuestions(topic);
+            
+            if (questions) {
+                try {
+                    // Update the game doc with the new questions and topic
+                    await updateDoc(getGameDocRef(), {
+                        questions: questions,
+                        quizTopic: topic
+                    });
+                    statusEl.textContent = "New quiz generated!";
+                    showSuccess(`New quiz on "${topic}" is ready!`);
+                } catch (error) {
+                    console.error("Error saving new quiz:", error);
+                    statusEl.textContent = "Error saving quiz.";
+                    statusEl.classList.add('text-red-400');
+                }
+            } else {
+                statusEl.textContent = "Failed to generate. Try again.";
+                statusEl.classList.add('text-red-400');
+                showError("The AI failed to generate questions. Please try a different topic.");
+            }
+            
+            genButton.disabled = false;
+            setTimeout(() => { statusEl.textContent = ''; }, 5000);
+        }
+        
+        /** (Player) Submit an answer */
+        async function handleAnswer(choiceKey) {
+            // Use dot notation to update a specific field in a map
+            const answerField = `selectedAnswers.${userId}`;
+            try {
+                await updateDoc(getGameDocRef(), {
+                    [answerField]: choiceKey
+                });
+            } catch (error) {
+                console.error("Error submitting answer:", error);
+                showError("Could not submit answer. " + error.message);
+            }
+        }
+        
+        /** (Host Only) Move to the next question or finish game */
+        async function handleNextQuestion() {
+            if (currentGameData.hostId !== userId) return;
+
+            showLoading("Calculating scores...");
+            
+            const qIndex = currentGameData.currentQuestionIndex;
+            const question = currentGameData.questions[qIndex]; // Use questions from DB
+            
+            // Calculate scores for the *current* question
+            const updatedPlayers = currentGameData.players.map(player => {
+                const playerAnswer = currentGameData.selectedAnswers[player.id];
+                if (playerAnswer === question.correct) {
+                    return { ...player, score: player.score + 10 };
+                }
+                return player; // No change in score
+            });
+            
+            // Check if it's the last question
+            if (qIndex === currentGameData.questions.length - 1) {
+                // Finish the game
+                
+                // ✨ Generate AI summary
+                const sortedPlayers = [...updatedPlayers].sort((a, b) => b.score - a.score);
+                const summary = await generateGameSummary(sortedPlayers, currentGameData.quizTopic);
+                
+                try {
+                    await updateDoc(getGameDocRef(), {
+                        gameState: "finished",
+                        players: updatedPlayers,
+                        gameSummary: summary || "A great game was played by all!" // Add the summary
+                    });
+                } catch (error) {
+                    console.error("Error finishing game:", error);
+                    showError("Error finishing game. " + error.message);
+                }
+            } else {
+                // Move to the next question
+                try {
+                    await updateDoc(getGameDocRef(), {
+                        currentQuestionIndex: qIndex + 1,
+                        players: updatedPlayers,
+                        selectedAnswers: {} // Clear answers for next round
+                    });
+                } catch (error) {
+                    console.error("Error moving to next question:", error);
+                    showError("Error moving to next question. " + error.message);
+                }
+            }
+        }
+        
+        /** (Host Only) Reset the game to the lobby */
+        async function handlePlayAgain() {
+            if (currentGameData.hostId !== userId) return;
+            
+            // Reset scores for all players
+            const resetPlayers = currentGameData.players.map(player => {
+                return { ...player, score: 0 };
+            });
+            
+            try {
+                await updateDoc(getGameDocRef(), {
+                    gameState: "lobby",
+                    currentQuestionIndex: 0,
+                    selectedAnswers: {},
+                    players: resetPlayers,
+                    // Reset to default quiz, host can generate a new one
+                    questions: DEFAULT_QUIZ_QUESTIONS,
+                    quizTopic: "General Knowledge",
+                    gameSummary: null
+                });
+            } catch (error) {
+                console.error("Error playing again:", error);
+                showError("Error starting new game. " + error.message);
+            }
+        }
+
+        // --- INITIALIZATION ---
+        
+        /** Main app initialization */
+        async function initApp() {
+            try {
+                // 1. Initialize Firebase
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                // Use in-memory persistence for auth, as it's a temp session
+                await setPersistence(auth, inMemoryPersistence);
+                
+                // 2. Show Auth screen
+                showScreen('auth');
+                
+                // 3. Add event listeners
+                
+                // Auth Screen
+                document.getElementById('btn-enter-lobby').addEventListener('click', async () => {
+                    playerName = document.getElementById('input-player-name').value.trim();
+                    if (playerName.length < 2) {
+                        showError("Please enter a name with at least 2 characters.");
+                        return;
+                    }
+                    
+                    showLoading("Authenticating...");
+                    try {
+                        // Sign in (use token if provided, else anonymously)
+                        if (initialAuthToken) {
+                            await signInWithCustomToken(auth, initialAuthToken);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    } catch (error) {
+                        console.error("Auth Error:", error);
+                        showError("Could not authenticate. Please refresh.");
+                    }
+                });
+                
+                // Lobby Screen
+                document.getElementById('btn-create-game').addEventListener('click', handleCreateGame);
+                document.getElementById('btn-join-game').addEventListener('click', () => {
+                    const gId = document.getElementById('input-game-id').value.trim();
+                    if (gId.length === 6) {
+                        subscribeToGame(gId, true); // true = isJoining
+                    } else {
+                        showError("Game ID must be 6 characters long.");
+                    }
+                });
+                
+                // Waiting Screen
+                document.getElementById('btn-start-game').addEventListener('click', handleStartGame);
+                document.getElementById('btn-generate-quiz').addEventListener('click', handleGenerateQuiz); // ✨ New listener
+                document.getElementById('btn-leave-lobby').addEventListener('click', leaveGame);
+                document.getElementById('btn-copy-game-id').addEventListener('click', () => {
+                    const gameIdText = document.getElementById('game-id-display').textContent;
+                    // Use execCommand for broader iFrame compatibility
+                    const ta = document.createElement('textarea');
+                    ta.value = gameIdText;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try {
+                        document.execCommand('copy');
+                        document.getElementById('copy-success').textContent = 'Copied!';
+                        setTimeout(() => {
+                           document.getElementById('copy-success').textContent = ''; 
+                        }, 2000);
+                    } catch (err) {
+                        console.error('Failed to copy text: ', err);
+                    }
+                    document.body.removeChild(ta);
+                });
+
+                // Game Screen
+                document.getElementById('btn-next-question').addEventListener('click', handleNextQuestion);
+
+                // Results Screen
+                document.getElementById('btn-play-again').addEventListener('click', handlePlayAgain);
+                document.getElementById('btn-leave-results').addEventListener('click', leaveGame);
+
+                // 4. Set up Auth State Change listener
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        // User is signed in.
+                        userId = user.uid;
+                        // If we are just signing in, move to lobby
+                        if (screens.auth.classList.contains('hidden') && screens.lobby.classList.contains('hidden')) {
+                             showScreen('lobby');
+                        }
+                    } else {
+                        // User is signed out.
+                        userId = null;
+                        leaveGame(); // Ensure we're not in a game
+                        showScreen('auth'); // Go back to auth screen
+                    }
+                });
+
+            } catch (error) {
+                console.error("Fatal Error initializing app:", error);
+                document.body.innerHTML = `<div class="text-red-500 p-10">Error initializing Firebase. Please check console. ${error.message}</div>`;
+            }
+        }
+        
+        // Start the application
+        initApp();
+
+    </script>
+</body>
+</html>
